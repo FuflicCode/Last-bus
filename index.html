@@ -145,7 +145,177 @@
     <div id="overlay"></div>
 </div>
 
-<script>function update(dt) {
+<script>const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const hudLeft = document.getElementById('hud-left');
+const hudRight = document.getElementById('hud-right');
+const endlessDistanceEl = document.getElementById('endless-distance');
+const boostIndicator = document.getElementById('boost-indicator');
+const slowIndicator = document.getElementById('slow-indicator');
+const mobileControls = document.getElementById('mobile-controls');
+const btnJump = document.getElementById('btn-jump');
+const btnSlide = document.getElementById('btn-slide');
+const btnEat = document.getElementById('btn-eat');
+const btnExitEndless = document.getElementById('btn-exit-endless');
+
+let coins = 0;
+let boostItems = 0;
+let activeBoostTimer = 0;
+let usedCodes = {};
+
+try {
+    coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
+    boostItems = parseInt(localStorage.getItem('lastBus_boostItems')) || 0;
+    usedCodes = JSON.parse(localStorage.getItem('lastBus_usedCodes') || '{}');
+} catch (e) {}
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const GRAVITY = 2100;
+const JUMP_FORCE = -730;
+const VISUAL_BASE_SPEED = 330;
+const TARGET_DISTANCE = 60;
+const CLASSIC_TIME = 65;
+
+let GROUND_Y = canvas.height - 85;
+let gameState = 'MENU';
+let mode = 'TIMED';
+let player = null;
+let obstacles = [];
+let collectibleCoins = [];
+let timeLeft = CLASSIC_TIME;
+let distance = 0;
+let spawnTimer = 1.1;
+let coinSpawnTimer = 0.8;
+let frameId = null;
+let lastTime = 0;
+let slowTimer = 0, invulnTimer = 0, shakeTimer = 0, flashTimer = 0, runTime = 0;
+
+function updateGround() {
+    GROUND_Y = canvas.height - Math.max(75, canvas.height * 0.14);
+}
+
+function resetPlayer() {
+    updateGround();
+    player = {
+        x: Math.max(140, canvas.width * 0.32),
+        y: GROUND_Y - 60,
+        width: 38,
+        height: 60,
+        vy: 0,
+        isJumping: false,
+        isSliding: false,
+        slideTimer: 0
+    };
+}
+
+const OBSTACLE_TYPES = [
+    { name: 'Мусорка', emoji: '🗑️', w: 44, h: 54, mode: 'ground', color: '#38bdf8' },
+    { name: 'Бабушка', emoji: '👵', w: 48, h: 60, mode: 'ground', color: '#f472b6' },
+    { name: 'Девушка с коляской', emoji: '👶', w: 68, h: 66, mode: 'ground', color: '#fb923c' },
+    { name: 'Кот', emoji: '🐈', w: 44, h: 36, mode: 'ground', color: '#a78bfa' },
+    { name: 'Собака', emoji: '🐕', w: 50, h: 44, mode: 'ground', color: '#fbbf24' },
+    { name: 'Лужа', emoji: '💧', w: 58, h: 18, mode: 'ground', color: '#38bdf8' },
+    { name: 'Скамейка', emoji: '🪑', w: 62, h: 38, mode: 'ground', color: '#d97706' },
+    { name: 'Коробка', emoji: '📦', w: 46, h: 46, mode: 'ground', color: '#b45309' },
+    { name: 'Велосипедист', emoji: '🚴', w: 66, h: 64, mode: 'ground', color: '#22c55e' },
+    { name: 'Такси', emoji: '🚕', w: 82, h: 54, mode: 'ground', color: '#facc15' },
+    { name: 'Учитель', emoji: '👨‍🏫', w: 48, h: 60, mode: 'ground', color: '#60a5fa' },
+    { name: 'Голубь', emoji: '🕊️', w: 36, h: 30, mode: 'ground', color: '#e2e8f0' },
+    { name: 'Мяч', emoji: '⚽', w: 32, h: 32, mode: 'ground', color: '#f87171' },
+    { name: 'Самокат', emoji: '🛴', w: 52, h: 50, mode: 'ground', color: '#2dd4bf' },
+    { name: 'Дворник', emoji: '🧹', w: 50, h: 56, mode: 'ground', color: '#fb7185' },
+    { name: 'Пацан с рюкзаком', emoji: '🎒', w: 46, h: 56, mode: 'ground', color: '#c084fc' },
+    { name: 'Низкая ветка', emoji: '🌳', w: 82, h: 60, mode: 'overhead', color: '#4ade80' },
+    { name: 'Растяжка', emoji: '🎀', w: 72, h: 48, mode: 'overhead', color: '#f43f5e' },
+    { name: 'Шлагбаум', emoji: '🚧', w: 78, h: 52, mode: 'overhead', color: '#f97316' }
+];
+
+let lamps = [{ x: 180 }, { x: 520 }, { x: 860 }];
+let signs = [
+    { x: 120, text: '24/7', color: '#38bdf8', y: 115 },
+    { x: 420, text: 'КАФЕ', color: '#f472b6', y: 140 },
+    { x: 720, text: 'АПТЕКА', color: '#4ade80', y: 105 },
+    { x: 1020, text: 'ПИРОЖКИ', color: '#facc15', y: 135 }
+];
+let buildings = [];
+
+function generateBuildings() {
+    buildings = [];
+    let x = 0;
+    const limit = Math.max(2200, canvas.width + 600);
+    while (x < limit) {
+        const w = 70 + Math.random() * 60;
+        const h = 110 + Math.random() * 110;
+        const windows = [];
+        for (let wx = 10; wx < w - 14; wx += 18) {
+            for (let wy = 12; wy < h - 14; wy += 22) {
+                if (Math.random() < 0.45) {
+                    const colors = ['#fde047', '#fef08a', '#7dd3fc', '#f9a8d4'];
+                    windows.push({
+                        x: wx, y: wy, w: 10, h: 12,
+                        color: colors[Math.floor(Math.random() * colors.length)]
+                    });
+                }
+            }
+        }
+        buildings.push({ x, w, h, windows });
+        x += w + 6 + Math.random() * 12;
+    }
+}
+
+function updateEatButton() {
+    if (!btnEat) return;
+    btnEat.disabled = !(boostItems > 0 && gameState === 'PLAYING');
+    btnEat.innerHTML = `СЪЕСТЬ<br>ПИРОЖОК (${boostItems})`;
+}
+
+function startGame(selectedMode) {
+    mode = selectedMode;
+    gameState = 'PLAYING';
+    overlay.style.display = 'none';
+    slowIndicator.style.display = 'none';
+    boostIndicator.style.display = 'none';
+    mobileControls.style.display = 'flex';
+    endlessDistanceEl.style.display = mode === 'ENDLESS' ? 'block' : 'none';
+    btnExitEndless.style.display = mode === 'ENDLESS' ? 'block' : 'none';
+
+    resetPlayer();
+    obstacles = [];
+    collectibleCoins = [];
+    timeLeft = CLASSIC_TIME;
+    distance = 0;
+    spawnTimer = 1.1;
+    coinSpawnTimer = 0.8;
+    slowTimer = 0;
+    invulnTimer = 0;
+    shakeTimer = 0;
+    flashTimer = 0;
+    runTime = 0;
+    activeBoostTimer = 0;
+
+    updateEatButton();
+
+    if (frameId) cancelAnimationFrame(frameId);
+    lastTime = performance.now();
+    frameId = requestAnimationFrame(gameLoop);
+}
+
+function gameLoop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    if (gameState === 'PLAYING') update(dt);
+    render();
+
+    if (gameState === 'PLAYING') frameId = requestAnimationFrame(gameLoop);
+}function update(dt) {
     runTime += dt;
 
     if (activeBoostTimer > 0) {
@@ -550,7 +720,32 @@ function eatPie() {
     boostItems--;
     activeBoostTimer = 15;
     boostIndicator.style.display = 'block';
-    boostIndicator.textContent = '🥟 Буст: 15function saveProgress() {
+    boostIndicator.textContent = '🥟 Буст: 15.0 с';
+    saveProgress();
+    updateEatButton();
+}
+
+function doJump() {
+    if (gameState !== 'PLAYING' || !player) return;
+    if (!player.isJumping) {
+        player.vy = JUMP_FORCE;
+        player.isJumping = true;
+        if (player.isSliding) {
+            player.isSliding = false;
+            player.height = 60;
+        }
+    }
+}
+
+function doSlide() {
+    if (gameState !== 'PLAYING' || !player) return;
+    if (!player.isJumping && !player.isSliding) {
+        player.isSliding = true;
+        player.height = 32;
+        player.y = GROUND_Y - player.height;
+        player.slideTimer = 0.65;
+    }
+                          }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
@@ -704,151 +899,4 @@ render();
 showMenu();
 </script>
 </body>
-</html><!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>LumenCode — Последний автобус</title>
-    <style>
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        html, body {
-            margin: 0; padding: 0; width: 100%; height: 100%;
-            background: #070a14; color: #fff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden; user-select: none; touch-action: none;
-        }
-        #game-container {
-            position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
-            background: #111526; overflow: hidden;
-        }
-        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-        #hud {
-            position: absolute; top: 10px; left: 12px; right: 12px;
-            display: flex; justify-content: space-between;
-            font-weight: 800; font-size: clamp(13px, 3.3vw, 19px);
-            text-shadow: 0 0 8px #000, 1px 1px 2px #000;
-            pointer-events: none; z-index: 2; gap: 8px;
-        }
-        #endless-distance {
-            position: absolute; top: 48px; left: 14px;
-            background: rgba(15, 23, 42, 0.78);
-            border: 2px solid #38bdf8; color: #7dd3fc;
-            font-weight: 900; font-size: clamp(15px, 4vw, 22px);
-            padding: 5px 12px; border-radius: 12px;
-            display: none; pointer-events: none; z-index: 3;
-        }
-        #boost-indicator {
-            position: absolute; top: 48px; right: 14px;
-            background: rgba(250, 204, 21, 0.2);
-            border: 2px solid #facc15; color: #fef08a;
-            font-weight: 800; font-size: clamp(12px, 3.2vw, 16px);
-            padding: 5px 12px; border-radius: 12px;
-            display: none; pointer-events: none; z-index: 3;
-        }
-        #slow-indicator {
-            position: absolute; bottom: 96px; left: 50%;
-            transform: translateX(-50%);
-            background: rgba(220, 38, 38, 0.85); color: #fff;
-            padding: 5px 14px; border-radius: 20px;
-            font-weight: bold; font-size: clamp(12px, 3vw, 15px);
-            display: none; pointer-events: none; z-index: 2;
-        }
-        #btn-exit-endless {
-            position: absolute; top: 48px; left: 50%;
-            transform: translateX(-50%);
-            background: rgba(239, 68, 68, 0.85);
-            color: #fff; border: 2px solid #fca5a5;
-            border-radius: 12px; font-weight: 800;
-            font-size: clamp(12px, 3vw, 15px);
-            padding: 6px 14px; cursor: pointer;
-            display: none; z-index: 5;
-        }
-        #mobile-controls {
-            position: absolute; bottom: 14px; left: 0; right: 0;
-            display: none; justify-content: space-between;
-            align-items: center; padding: 0 14px; z-index: 4;
-            pointer-events: none;
-        }
-        .ctrl-group { display: flex; gap: 10px; pointer-events: auto; }
-        .ctrl-btn {
-            width: 64px; height: 64px; border-radius: 50%;
-            background: rgba(255, 255, 255, 0.15);
-            border: 2px solid rgba(255, 255, 255, 0.4);
-            color: #fff; font-weight: 800; font-size: 10px;
-            display: flex; align-items: center; justify-content: center;
-            text-align: center; backdrop-filter: blur(4px);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-            touch-action: none; cursor: pointer; line-height: 1.05;
-            pointer-events: auto;
-        }
-        .ctrl-btn:active { background: rgba(255, 209, 102, 0.5); transform: scale(0.94); }
-        #btn-slide {
-            position: absolute; left: 50%; bottom: 14px;
-            transform: translateX(-50%); pointer-events: auto; z-index: 5;
-        }
-        #btn-eat {
-            background: rgba(250, 204, 21, 0.28);
-            border-color: #facc15; color: #fef08a; font-size: 9px;
-        }
-        #btn-eat:disabled { opacity: 0.4; }
-        #overlay {
-            position: absolute; inset: 0;
-            background: rgba(6, 9, 20, 0.92);
-            backdrop-filter: blur(5px);
-            display: flex; flex-direction: column;
-            align-items: center; justify-content: center;
-            text-align: center; padding: 18px; z-index: 6;
-            overflow-y: auto;
-        }
-        h1 { margin: 0 0 8px; font-size: clamp(22px, 5.5vw, 36px); color: #ffd166; }
-        p { margin: 4px 0; font-size: clamp(12px, 3.1vw, 16px); color: #cbd5e1; }
-        button {
-            margin: 5px; padding: 9px 16px;
-            font-size: clamp(13px, 3.3vw, 16px); font-weight: 800;
-            border: none; border-radius: 10px;
-            background: linear-gradient(135deg, #ffd166, #f59e0b);
-            color: #111827; cursor: pointer; touch-action: manipulation;
-        }
-        button:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-        .btn-secondary { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #082f49; }
-        .btn-green { background: linear-gradient(135deg, #4ade80, #16a34a); color: #052e16; }
-        .controls-hint { margin-top: 10px; font-size: clamp(11px, 2.9vw, 13px); color: #94a3b8; }
-        #codes-panel {
-            margin-top: 10px; background: rgba(15, 23, 42, 0.85);
-            border: 1px solid #334155; border-radius: 12px;
-            padding: 12px; max-width: 420px; width: 100%;
-        }
-        #codes-panel input {
-            width: 100%; padding: 10px; border-radius: 8px;
-            border: 2px solid #38bdf8; background: #0f172a;
-            color: #fff; font-size: 16px; margin-bottom: 8px; outline: none;
-        }
-        #codes-message { font-size: 14px; font-weight: bold; min-height: 20px; margin-top: 4px; color: #4ade80; }
-    </style>
-</head>
-<body>
-
-<div id="game-container">
-    <canvas id="canvas"></canvas>
-    <div id="hud">
-        <div id="hud-left">Дистанция: 0 м</div>
-        <div id="hud-right">Монеты: 0 🪙</div>
-    </div>
-    <div id="endless-distance">∞ 0 м</div>
-    <div id="boost-indicator">🥟 Буст: 0 с</div>
-    <div id="slow-indicator">🐌 ЗАМЕДЛЕНИЕ!</div>
-    <button id="btn-exit-endless">✕ Выход</button>
-
-    <div id="mobile-controls">
-        <div class="ctrl-btn" id="btn-slide">ПОД<br>КАТ</div>
-        <div class="ctrl-group" style="margin-left:auto;">
-            <div class="ctrl-btn" id="btn-eat">СЪЕСТЬ<br>ПИРОЖОК</div>
-            <div class="ctrl-btn" id="btn-jump">ПРЫ<br>ЖОК</div>
-        </div>
-    </div>
-
-    <div id="overlay"></div>
-</div>
-
-<script>
+</html>
