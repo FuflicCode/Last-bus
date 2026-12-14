@@ -48,6 +48,16 @@
             font-weight: bold; font-size: clamp(12px, 3vw, 15px);
             display: none; pointer-events: none; z-index: 2;
         }
+        #btn-exit-endless {
+            position: absolute; top: 48px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(239, 68, 68, 0.85);
+            color: #fff; border: 2px solid #fca5a5;
+            border-radius: 12px; font-weight: 800;
+            font-size: clamp(12px, 3vw, 15px);
+            padding: 6px 14px; cursor: pointer;
+            display: none; z-index: 5;
+        }
         #mobile-controls {
             position: absolute; bottom: 14px; left: 0; right: 0;
             display: none; justify-content: space-between;
@@ -108,7 +118,6 @@
             border: 2px solid #38bdf8; background: #0f172a;
             color: #fff; font-size: 16px; margin-bottom: 8px; outline: none;
         }
-        .code-hint { font-size: 12px; color: #94a3b8; margin-top: 6px; text-align: left; }
         #codes-message { font-size: 14px; font-weight: bold; min-height: 20px; margin-top: 4px; color: #4ade80; }
     </style>
 </head>
@@ -123,6 +132,7 @@
     <div id="endless-distance">∞ 0 м</div>
     <div id="boost-indicator">🥟 Буст: 0 с</div>
     <div id="slow-indicator">🐌 ЗАМЕДЛЕНИЕ!</div>
+    <button id="btn-exit-endless">✕ Выход</button>
 
     <div id="mobile-controls">
         <div class="ctrl-btn" id="btn-slide">ПОД<br>КАТ</div>
@@ -147,14 +157,17 @@ const mobileControls = document.getElementById('mobile-controls');
 const btnJump = document.getElementById('btn-jump');
 const btnSlide = document.getElementById('btn-slide');
 const btnEat = document.getElementById('btn-eat');
+const btnExitEndless = document.getElementById('btn-exit-endless');
 
 let coins = 0;
 let boostItems = 0;
 let activeBoostTimer = 0;
+let usedCodes = {};
 
 try {
     coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
     boostItems = parseInt(localStorage.getItem('lastBus_boostItems')) || 0;
+    usedCodes = JSON.parse(localStorage.getItem('lastBus_usedCodes') || '{}');
 } catch (e) {}
 
 function resizeCanvas() {
@@ -271,6 +284,7 @@ function startGame(selectedMode) {
     boostIndicator.style.display = 'none';
     mobileControls.style.display = 'flex';
     endlessDistanceEl.style.display = mode === 'ENDLESS' ? 'block' : 'none';
+    btnExitEndless.style.display = mode === 'ENDLESS' ? 'block' : 'none';
 
     resetPlayer();
     obstacles = [];
@@ -731,16 +745,24 @@ function doSlide() {
         player.y = GROUND_Y - player.height;
         player.slideTimer = 0.65;
     }
-}function saveProgress() {
+            }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
+        localStorage.setItem('lastBus_usedCodes', JSON.stringify(usedCodes));
     } catch (e) {}
+}
+
+function exitEndless() {
+    if (gameState === 'PLAYING' && mode === 'ENDLESS') {
+        endGame(true, `Ты пробежал ${Math.floor(distance)} м в бесконечном режиме!`);
+    }
 }
 
 function showCodesPanel() {
     overlay.style.display = 'flex';
     mobileControls.style.display = 'none';
+    btnExitEndless.style.display = 'none';
     overlay.innerHTML = `
         <h1>🔑 Коды</h1>
         <p>Введите код и нажмите «Применить»</p>
@@ -758,21 +780,31 @@ function showCodesPanel() {
         const msg = document.getElementById('codes-message');
         const val = input.value.trim().toLowerCase();
 
+        if (usedCodes[val]) {
+            msg.style.color = '#f87171';
+            msg.textContent = '❌ Этот код уже использован';
+            return;
+        }
+
         if (val === 'пирожок') {
             coins += 100;
+            usedCodes[val] = true;
             msg.style.color = '#4ade80';
             msg.textContent = '✅ +100 монет!';
         } else if (val === 'остановка') {
             coins += 60;
+            usedCodes[val] = true;
             msg.style.color = '#4ade80';
             msg.textContent = '✅ +60 монет!';
         } else if (val === 'автор бог') {
             coins += 100000;
+            usedCodes[val] = true;
             msg.style.color = '#4ade80';
             msg.textContent = '✅ +100000 монет!';
         } else {
             msg.style.color = '#f87171';
             msg.textContent = '❌ Неверный код';
+            return;
         }
 
         saveProgress();
@@ -783,6 +815,7 @@ function showCodesPanel() {
 function showMenu(title = 'Последний автобус', subtitle = '100 м = 10 монет. 1 метр = 1 секунда. Успей пробежать 60 м за 65 секунд!') {
     overlay.style.display = 'flex';
     mobileControls.style.display = 'none';
+    btnExitEndless.style.display = 'none';
     overlay.innerHTML = `
         <h1>${title}</h1>
         <p>${subtitle}</p>
@@ -819,8 +852,9 @@ function endGame(isWin, reason = '') {
     mobileControls.style.display = 'none';
     endlessDistanceEl.style.display = 'none';
     boostIndicator.style.display = 'none';
+    btnExitEndless.style.display = 'none';
     saveProgress();
-    showMenu(isWin ? '🚌 Успел на последний автобус!' : '🌙 Автобус уехал...', reason);
+    showMenu(isWin ? '🚌 Забег завершён!' : '🌙 Автобус уехал...', reason);
 }
 
 function bindTouch(el, callback) {
@@ -837,6 +871,7 @@ function bindTouch(el, callback) {
 bindTouch(btnJump, doJump);
 bindTouch(btnSlide, doSlide);
 bindTouch(btnEat, eatPie);
+bindTouch(btnExitEndless, exitEndless);
 
 canvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) e.preventDefault();
