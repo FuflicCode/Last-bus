@@ -152,12 +152,10 @@
         <div id="hud-right">Монеты: 0 🪙</div>
     </div>
     <div id="slow-indicator">🐌 ЗАМЕДЛЕНИЕ!</div>
-
     <div id="mobile-controls">
         <div class="ctrl-btn" id="btn-slide">ПОД<br>КАТ</div>
         <div class="ctrl-btn" id="btn-jump">ПРЫ<br>ЖОК</div>
     </div>
-
     <div id="overlay"></div>
 </div>
 
@@ -172,20 +170,31 @@ const mobileControls = document.getElementById('mobile-controls');
 const btnJump = document.getElementById('btn-jump');
 const btnSlide = document.getElementById('btn-slide');
 
-let coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
-let hasBoost = localStorage.getItem('lastBus_boost') === 'true';
+let coins = 0;
+let hasBoost = false;
+try {
+    coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
+    hasBoost = localStorage.getItem('lastBus_boost') === 'true';
+} catch (e) {}
 
 const GROUND_Y = 335;
 const GRAVITY = 1900;
 const JUMP_FORCE = -690;
 const VISUAL_BASE_SPEED = 310;
-const TARGET_DISTANCE = 60; // 60 метров
-const CLASSIC_TIME = 65;    // 65 секунд
+const TARGET_DISTANCE = 60;
+const CLASSIC_TIME = 65;
 
 let gameState = 'MENU';
 let mode = 'TIMED';
-let player, obstacles, collectibleCoins, timeLeft, distance;
-let spawnTimer, coinSpawnTimer, frameId, lastTime = 0;
+let player = null;
+let obstacles = [];
+let collectibleCoins = [];
+let timeLeft = CLASSIC_TIME;
+let distance = 0;
+let spawnTimer = 1.1;
+let coinSpawnTimer = 0.8;
+let frameId = null;
+let lastTime = 0;
 let slowTimer = 0, invulnTimer = 0, shakeTimer = 0, flashTimer = 0, runTime = 0;
 
 function resetPlayer() {
@@ -680,8 +689,10 @@ function endGame(isWin, reason = '') {
 }
 
 function saveProgress() {
-    localStorage.setItem('lastBus_coins', coins);
-    localStorage.setItem('lastBus_boost', hasBoost);
+    try {
+        localStorage.setItem('lastBus_coins', coins);
+        localStorage.setItem('lastBus_boost', hasBoost);
+    } catch (e) {}
 }
 
 function showMenu(title = 'Последний автобус', subtitle = 'Вечерний город. 1 метр = 1 секунда. Успей пробежать 60 м за 65 секунд!') {
@@ -721,9 +732,8 @@ function showMenu(title = 'Последний автобус', subtitle = 'Ве�
     }
 }
 
-// --- УПРАВЛЕНИЕ С КЛАВИАТУРЫ ---
 function doJump() {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING' || !player) return;
     if (!player.isJumping) {
         player.vy = JUMP_FORCE;
         player.isJumping = true;
@@ -735,7 +745,7 @@ function doJump() {
 }
 
 function doSlide() {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING' || !player) return;
     if (!player.isJumping && !player.isSliding) {
         player.isSliding = true;
         player.height = 32;
@@ -756,7 +766,6 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
-// --- УПРАВЛЕНИЕ С ТЕЛЕФОНА (КАСАНИЯ) ---
 function bindTouch(el, callback) {
     el.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -771,7 +780,6 @@ function bindTouch(el, callback) {
 bindTouch(btnJump, doJump);
 bindTouch(btnSlide, doSlide);
 
-// Блокировка двойного тапа / масштабирования на холсте
 canvas.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) e.preventDefault();
 }, { passive: false });
