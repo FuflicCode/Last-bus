@@ -135,8 +135,7 @@
     <div id="overlay"></div>
 </div>
 
-<script>
-const canvas = document.getElementById('canvas');
+<script>const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const overlay = document.getElementById('overlay');
 const hudLeft = document.getElementById('hud-left');
@@ -302,9 +301,7 @@ function gameLoop(now) {
     render();
 
     if (gameState === 'PLAYING') frameId = requestAnimationFrame(gameLoop);
-}
-
-function update(dt) {
+}function update(dt) {
     runTime += dt;
 
     if (activeBoostTimer > 0) {
@@ -731,45 +728,10 @@ function doSlide() {
     if (!player.isJumping && !player.isSliding) {
         player.isSliding = true;
         player.height = 32;
-        player.y =            GROUND_Y - player.height;
-        }
-        player.slideTimer = 0.65;
-    }
-}
-
-function eatPie() {
-    if (gameState !== 'PLAYING' || boostItems <= 0) return;
-    boostItems--;
-    activeBoostTimer = 15;
-    boostIndicator.style.display = 'block';
-    boostIndicator.textContent = '🥟 Буст: 15.0 с';
-    saveProgress();
-    updateEatButton();
-}
-
-function doJump() {
-    if (gameState !== 'PLAYING' || !player) return;
-    if (!player.isJumping) {
-        player.vy = JUMP_FORCE;
-        player.isJumping = true;
-        if (player.isSliding) {
-            player.isSliding = false;
-            player.height = 60;
-        }
-    }
-}
-
-function doSlide() {
-    if (gameState !== 'PLAYING' || !player) return;
-    if (!player.isJumping && !player.isSliding) {
-        player.isSliding = true;
-        player.height = 32;
         player.y = GROUND_Y - player.height;
         player.slideTimer = 0.65;
     }
-}
-
-function saveProgress() {
+        }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
