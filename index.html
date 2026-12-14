@@ -199,7 +199,7 @@ let slowTimer = 0, invulnTimer = 0, shakeTimer = 0, flashTimer = 0, runTime = 0;
 
 function resetPlayer() {
     player = {
-        x: 210, // Сдвинут правее, чтобы не закрывала кнопка
+        x: 210,
         y: GROUND_Y - 60,
         width: 38,
         height: 60,
@@ -335,6 +335,7 @@ function update(dt) {
     distance += metersThisFrame;
     const newMeters = Math.floor(distance);
 
+    // 100 метров = 10 монет (1 монета за каждые 10 метров)
     if (newMeters > prevMeters) {
         let earned = Math.floor(newMeters / 10) - Math.floor(prevMeters / 10);
         if (earned > 0) {
@@ -602,31 +603,26 @@ function drawSchoolboy(x, y, w, h, sliding) {
     }
 
     if (sliding) {
-        // Пыль при подкате
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.beginPath();
         ctx.ellipse(cx, GROUND_Y - 4, 28, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Тело в подкате
         ctx.fillStyle = '#2563eb';
         ctx.beginPath();
         ctx.rect(cx - 22, cy - 6, 44, 20);
         ctx.fill();
 
-        // Рюкзак
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
         ctx.rect(cx + 10, cy - 12, 16, 20);
         ctx.fill();
 
-        // Голова
         ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.arc(cx - 14, cy - 4, 11, 0, Math.PI * 2);
         ctx.fill();
 
-        // Волосы
         ctx.fillStyle = '#78350f';
         ctx.beginPath();
         ctx.arc(cx - 16, cy - 7, 10, Math.PI, Math.PI * 2);
@@ -634,7 +630,6 @@ function drawSchoolboy(x, y, w, h, sliding) {
     } else {
         const stride = player.isJumping ? 0 : Math.sin(runTime * 18) * 8;
 
-        // Ноги
         ctx.strokeStyle = '#1e3a8a';
         ctx.lineWidth = 5;
         ctx.lineCap = 'round';
@@ -645,19 +640,16 @@ function drawSchoolboy(x, y, w, h, sliding) {
         ctx.lineTo(cx + 8 - stride, y + h);
         ctx.stroke();
 
-        // Туловище
         ctx.fillStyle = '#2563eb';
         ctx.beginPath();
         ctx.rect(cx - 11, y + 22, 22, 24);
         ctx.fill();
 
-        // Рюкзак
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
         ctx.rect(cx + 6, y + 24, 14, 20);
         ctx.fill();
 
-        // Руки
         ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 5;
         ctx.beginPath();
@@ -667,19 +659,16 @@ function drawSchoolboy(x, y, w, h, sliding) {
         ctx.lineTo(cx + 12 + stride * 0.5, y + 40);
         ctx.stroke();
 
-        // Голова
         ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.arc(cx, y + 13, 11, 0, Math.PI * 2);
         ctx.fill();
 
-        // Волосы
         ctx.fillStyle = '#78350f';
         ctx.beginPath();
         ctx.arc(cx, y + 9, 11, Math.PI, Math.PI * 2);
         ctx.fill();
 
-        // Очки
         ctx.strokeStyle = '#111827';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -801,10 +790,4 @@ canvas.addEventListener('touchstart', (e) => {
 }, { passive: false });
 
 generateBuildings();
-resetPlayer();
-render();
-showMenu();
-</script>
-
-</body>
-</html>
+reset
