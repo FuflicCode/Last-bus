@@ -731,7 +731,7 @@ function doSlide() {
         player.y = GROUND_Y - player.height;
         player.slideTimer = 0.65;
     }
-        }function saveProgress() {
+                                                      }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
@@ -749,12 +749,6 @@ function showCodesPanel() {
             <button id="btn-apply-code" class="btn-green">Применить</button>
             <button id="btn-back" class="btn-secondary">Назад</button>
             <div id="codes-message"></div>
-            <div class="code-hint">
-                Доступные коды:<br>
-                • <b>пирожок</b> — +100 монет<br>
-                • <b>остановка</b> — +60 монет<br>
-                • <b>автор бог</b> — +100000 монет
-            </div>
         </div>
     `;
 
