@@ -107,6 +107,8 @@
         button:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
         .btn-secondary { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #082f49; }
         .btn-green { background: linear-gradient(135deg, #4ade80, #16a34a); color: #052e16; }
+        .btn-tab { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
+        .btn-tab.active { background: linear-gradient(135deg, #ffd166, #f59e0b); color: #111827; }
         .controls-hint { margin-top: 10px; font-size: clamp(11px, 2.9vw, 13px); color: #94a3b8; }
         #codes-panel {
             margin-top: 10px; background: rgba(15, 23, 42, 0.85);
@@ -119,6 +121,12 @@
             color: #fff; font-size: 16px; margin-bottom: 8px; outline: none;
         }
         #codes-message { font-size: 14px; font-weight: bold; min-height: 20px; margin-top: 4px; color: #4ade80; }
+        .theme-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(15, 23, 42, 0.9); border: 1px solid #334155;
+            border-radius: 10px; padding: 8px 12px; margin: 4px 0; gap: 8px;
+        }
+        .theme-item span { font-size: clamp(12px, 3vw, 15px); font-weight: 700; }
     </style>
 </head>
 <body>
@@ -163,12 +171,72 @@ let coins = 0;
 let boostItems = 0;
 let activeBoostTimer = 0;
 let usedCodes = {};
+let ownedThemes = ['evening'];
+let currentTheme = 'evening';
+let totalMeters = 0;
 
 try {
     coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
     boostItems = parseInt(localStorage.getItem('lastBus_boostItems')) || 0;
     usedCodes = JSON.parse(localStorage.getItem('lastBus_usedCodes') || '{}');
+    totalMeters = parseInt(localStorage.getItem('lastBus_totalMeters')) || 0;
+    const ot = JSON.parse(localStorage.getItem('lastBus_ownedThemes') || 'null');
+    if (Array.isArray(ot) && ot.length) ownedThemes = ot;
+    currentTheme = localStorage.getItem('lastBus_theme') || 'evening';
+    if (!ownedThemes.includes(currentTheme)) currentTheme = ownedThemes[0];
 } catch (e) {}
+
+const THEMES = {
+    newyear: {
+        name: '🎄 Новогодний', price: 0, unlockMeters: 500,
+        sky: ['#020b1c', '#0a2647', '#1e3a5f'],
+        building: '#10233f', windows: ['#ffd166', '#ff6b6b', '#4ade80', '#fef08a'],
+        road: '#cbd5e1', roadDark: '#94a3b8', line: '#ffffff',
+        glow: true, stars: true, moon: true, snow: true
+    },
+    evening: {
+        name: '🌆 Вечерний город', price: 500,
+        sky: ['#070914', '#1a1642', '#4a235a', '#8e3b60'],
+        building: '#121629', windows: ['#fde047', '#fef08a', '#7dd3fc', '#f9a8d4'],
+        road: '#1e2033', roadDark: '#141625', line: '#fbbf24',
+        glow: true, stars: true, moon: true
+    },
+    day: {
+        name: '☀️ День', price: 500,
+        sky: ['#4facfe', '#00f2fe', '#bae6fd'],
+        building: '#94a3b8', windows: ['#fef9c3', '#e0f2fe', '#fde68a'],
+        road: '#64748b', roadDark: '#475569', line: '#ffffff',
+        glow: false, stars: false, moon: false
+    },
+    night: {
+        name: '🌙 Ночь', price: 500,
+        sky: ['#020617', '#0f172a', '#1e1b4b'],
+        building: '#0b1020', windows: ['#fde047', '#93c5fd', '#f0abfc'],
+        road: '#0f172a', roadDark: '#020617', line: '#64748b',
+        glow: true, stars: true, moon: true
+    },
+    sunset: {
+        name: '🌅 Закат', price: 500,
+        sky: ['#ff7e5f', '#feb47b', '#6b2737'],
+        building: '#2d1b2e', windows: ['#ffe066', '#ffb347', '#fde68a'],
+        road: '#3b2a3d', roadDark: '#241729', line: '#ffd166',
+        glow: true, stars: false, moon: false
+    },
+    desert: {
+        name: '🏜️ Пустыня', price: 600,
+        sky: ['#ff9a44', '#fc6076', '#ffd399'],
+        building: '#d4a373', windows: ['#fef08a', '#fdba74'],
+        road: '#e6b87a', roadDark: '#c99a5b', line: '#ffffff',
+        glow: true, stars: false, moon: false, desert: true
+    },
+    space: {
+        name: '🌌 Космос', price: 1000,
+        sky: ['#050510', '#120a2e', '#2a0845', '#00d2ff'],
+        building: '#1a103c', windows: ['#00f2fe', '#f0abfc', '#ffd166', '#38bdf8'],
+        road: '#0c0926', roadDark: '#05030f', line: '#00f2fe',
+        glow: true, stars: true, moon: false, space: true
+    }
+};
 
 function resizeCanvas() {
     canvas.width = window.innerWidth;
@@ -182,6 +250,7 @@ const JUMP_FORCE = -730;
 const VISUAL_BASE_SPEED = 330;
 const TARGET_DISTANCE = 60;
 const CLASSIC_TIME = 65;
+const NEWYEAR_UNLOCK_DISTANCE = 500;
 
 let GROUND_Y = canvas.height - 85;
 let gameState = 'MENU';
@@ -205,13 +274,8 @@ function resetPlayer() {
     updateGround();
     player = {
         x: Math.max(140, canvas.width * 0.32),
-        y: GROUND_Y - 60,
-        width: 38,
-        height: 60,
-        vy: 0,
-        isJumping: false,
-        isSliding: false,
-        slideTimer: 0
+        y: GROUND_Y - 60, width: 38, height: 60,
+        vy: 0, isJumping: false, isSliding: false, slideTimer: 0
     };
 }
 
@@ -250,6 +314,7 @@ function generateBuildings() {
     buildings = [];
     let x = 0;
     const limit = Math.max(2200, canvas.width + 600);
+    const th = THEMES[currentTheme] || THEMES.evening;
     while (x < limit) {
         const w = 70 + Math.random() * 60;
         const h = 110 + Math.random() * 110;
@@ -257,10 +322,9 @@ function generateBuildings() {
         for (let wx = 10; wx < w - 14; wx += 18) {
             for (let wy = 12; wy < h - 14; wy += 22) {
                 if (Math.random() < 0.45) {
-                    const colors = ['#fde047', '#fef08a', '#7dd3fc', '#f9a8d4'];
                     windows.push({
                         x: wx, y: wy, w: 10, h: 12,
-                        color: colors[Math.floor(Math.random() * colors.length)]
+                        color: th.windows[Math.floor(Math.random() * th.windows.length)]
                     });
                 }
             }
@@ -299,7 +363,6 @@ function startGame(selectedMode) {
     flashTimer = 0;
     runTime = 0;
     activeBoostTimer = 0;
-
     updateEatButton();
 
     if (frameId) cancelAnimationFrame(frameId);
@@ -310,10 +373,8 @@ function startGame(selectedMode) {
 function gameLoop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-
     if (gameState === 'PLAYING') update(dt);
     render();
-
     if (gameState === 'PLAYING') frameId = requestAnimationFrame(gameLoop);
 }function update(dt) {
     runTime += dt;
@@ -327,17 +388,13 @@ function gameLoop(now) {
             boostIndicator.style.display = 'block';
             boostIndicator.textContent = `🥟 Буст: ${activeBoostTimer.toFixed(1)} с`;
         }
-    } else {
-        boostIndicator.style.display = 'none';
-    }
+    } else boostIndicator.style.display = 'none';
 
     if (slowTimer > 0) {
         slowTimer -= dt;
         slowIndicator.style.display = 'block';
         slowIndicator.textContent = `🐌 ЗАМЕДЛЕНИЕ! ${slowTimer.toFixed(1)} с`;
-    } else {
-        slowIndicator.style.display = 'none';
-    }
+    } else slowIndicator.style.display = 'none';
 
     if (invulnTimer > 0) invulnTimer -= dt;
     if (shakeTimer > 0) shakeTimer -= dt;
@@ -345,41 +402,37 @@ function gameLoop(now) {
 
     if (mode === 'TIMED') {
         timeLeft -= dt;
-        if (distance >= TARGET_DISTANCE) {
-            endGame(true, 'Ты успел на последний автобус!');
-            return;
-        }
-        if (timeLeft <= 0) {
-            endGame(false, `Не успел! Ты пробежал ${Math.floor(distance)} из ${TARGET_DISTANCE} м.`);
-            return;
-        }
+        if (distance >= TARGET_DISTANCE) { endGame(true, 'Ты успел на последний автобус!'); return; }
+        if (timeLeft <= 0) { endGame(false, `Не успел! Ты пробежал ${Math.floor(distance)} из ${TARGET_DISTANCE} м.`); return; }
     }
 
     const boostMult = activeBoostTimer > 0 ? 1.25 : 1.0;
     const slowMult = slowTimer > 0 ? 0.45 : 1.0;
     const mps = boostMult * slowMult;
     const metersThisFrame = dt * mps;
-
     const prevMeters = Math.floor(distance);
     distance += metersThisFrame;
     const newMeters = Math.floor(distance);
 
     if (newMeters > prevMeters) {
+        const diff = newMeters - prevMeters;
         let earned = Math.floor(newMeters / 10) - Math.floor(prevMeters / 10);
-        if (earned > 0) {
-            coins += earned;
-            saveProgress();
+        if (earned > 0) { coins += earned; saveProgress(); }
+
+        totalMeters += diff;
+        if (!ownedThemes.includes('newyear') && totalMeters >= NEWYEAR_UNLOCK_DISTANCE) {
+            ownedThemes.push('newyear');
+            currentTheme = 'newyear';
+            generateBuildings();
         }
+        saveProgress();
     }
 
     const visualSpeed = VISUAL_BASE_SPEED * boostMult * slowMult;
 
     if (player.isSliding) {
         player.slideTimer -= dt;
-        if (player.slideTimer <= 0) {
-            player.isSliding = false;
-            player.height = 60;
-        }
+        if (player.slideTimer <= 0) { player.isSliding = false; player.height = 60; }
     }
 
     player.vy += GRAVITY * dt;
@@ -390,80 +443,38 @@ function gameLoop(now) {
         player.isJumping = false;
     }
 
-    lamps.forEach(l => {
-        l.x -= visualSpeed * 0.7 * dt;
-        if (l.x < -100) l.x += canvas.width + 260;
-    });
-    signs.forEach(s => {
-        s.x -= visualSpeed * 0.4 * dt;
-        if (s.x < -120) s.x += canvas.width + 350;
-    });
-    buildings.forEach(b => {
-        b.x -= visualSpeed * 0.18 * dt;
-        if (b.x + b.w < 0) b.x += Math.max(2200, canvas.width + 600);
-    });
+    lamps.forEach(l => { l.x -= visualSpeed * 0.7 * dt; if (l.x < -100) l.x += canvas.width + 260; });
+    signs.forEach(s => { s.x -= visualSpeed * 0.4 * dt; if (s.x < -120) s.x += canvas.width + 350; });
+    buildings.forEach(b => { b.x -= visualSpeed * 0.18 * dt; if (b.x + b.w < 0) b.x += Math.max(2200, canvas.width + 600); });
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
         const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
         let yPos = type.mode === 'overhead' ? GROUND_Y - 42 - type.h : GROUND_Y - type.h;
-        obstacles.push({
-            x: canvas.width + 30,
-            y: yPos,
-            w: type.w,
-            h: type.h,
-            emoji: type.emoji,
-            name: type.name,
-            mode: type.mode,
-            color: type.color
-        });
+        obstacles.push({ x: canvas.width + 30, y: yPos, w: type.w, h: type.h, emoji: type.emoji, name: type.name, mode: type.mode, color: type.color });
         spawnTimer = 1.15 + Math.random() * 0.85;
     }
 
     coinSpawnTimer -= dt;
     if (coinSpawnTimer <= 0) {
-        collectibleCoins.push({
-            x: canvas.width + 20,
-            y: GROUND_Y - 65 - Math.random() * 75,
-            r: 12
-        });
+        collectibleCoins.push({ x: canvas.width + 20, y: GROUND_Y - 65 - Math.random() * 75, r: 12 });
         coinSpawnTimer = 1.3 + Math.random() * 1.1;
     }
 
     for (let i = obstacles.length - 1; i >= 0; i--) {
         const ob = obstacles[i];
         ob.x -= visualSpeed * dt;
-
-        if (
-            invulnTimer <= 0 &&
-            player.x < ob.x + ob.w &&
-            player.x + player.width > ob.x &&
-            player.y < ob.y + ob.h &&
-            player.y + player.height > ob.y
-        ) {
-            slowTimer = 2.0;
-            invulnTimer = 2.1;
-            shakeTimer = 0.25;
-            flashTimer = 0.3;
+        if (invulnTimer <= 0 && player.x < ob.x + ob.w && player.x + player.width > ob.x && player.y < ob.y + ob.h && player.y + player.height > ob.y) {
+            slowTimer = 2.0; invulnTimer = 2.1; shakeTimer = 0.25; flashTimer = 0.3;
         }
-
         if (ob.x + ob.w < 0) obstacles.splice(i, 1);
     }
 
     for (let i = collectibleCoins.length - 1; i >= 0; i--) {
         const c = collectibleCoins[i];
         c.x -= visualSpeed * dt;
-
-        if (
-            player.x < c.x + c.r &&
-            player.x + player.width > c.x - c.r &&
-            player.y < c.y + c.r &&
-            player.y + player.height > c.y - c.r
-        ) {
-            coins += 50;
-            saveProgress();
-            collectibleCoins.splice(i, 1);
-            continue;
+        if (player.x < c.x + c.r && player.x + player.width > c.x - c.r && player.y < c.y + c.r && player.y + player.height > c.y - c.r) {
+            coins += 50; saveProgress(); collectibleCoins.splice(i, 1); continue;
         }
         if (c.x + c.r < 0) collectibleCoins.splice(i, 1);
     }
@@ -471,19 +482,12 @@ function gameLoop(now) {
     const timeText = mode === 'TIMED' ? `⏳ ${Math.ceil(timeLeft)} с` : '♾️ Бесконечный';
     hudLeft.textContent = `${timeText} | ${Math.floor(distance)} / ${mode === 'TIMED' ? TARGET_DISTANCE : '∞'} м`;
     hudRight.textContent = `Монеты: ${coins} 🪙 · 🥟 ${boostItems}`;
-
-    if (mode === 'ENDLESS') {
-        endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
-    }
-
+    if (mode === 'ENDLESS') endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
     updateEatButton();
-}
-
-function render() {
-    const W = canvas.width;
-    const H = canvas.height;
+}function render() {
+    const W = canvas.width, H = canvas.height;
+    const th = THEMES[currentTheme] || THEMES.evening;
     updateGround();
-
     ctx.save();
 
     if (shakeTimer > 0) {
@@ -492,264 +496,231 @@ function render() {
     }
 
     const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    skyGrad.addColorStop(0, '#070914');
-    skyGrad.addColorStop(0.5, '#1a1642');
-    skyGrad.addColorStop(0.85, '#4a235a');
-    skyGrad.addColorStop(1, '#8e3b60');
+    th.sky.forEach((c, i) => skyGrad.addColorStop(i / (th.sky.length - 1), c));
     ctx.fillStyle = skyGrad;
     ctx.fillRect(-20, -20, W + 40, GROUND_Y + 30);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0; i < 40; i++) {
-        const sx = (i * 97 + 13) % W;
-        const sy = (i * 53) % Math.max(120, GROUND_Y * 0.5);
-        ctx.fillRect(sx, sy, 2, 2);
+    if (th.space) {
+        const neb1 = ctx.createRadialGradient(W * 0.25, GROUND_Y * 0.35, 10, W * 0.25, GROUND_Y * 0.35, 180);
+        neb1.addColorStop(0, 'rgba(168,85,247,0.45)');
+        neb1.addColorStop(1, 'rgba(168,85,247,0)');
+        ctx.fillStyle = neb1; ctx.fillRect(0, 0, W, GROUND_Y);
+
+        const neb2 = ctx.createRadialGradient(W * 0.78, GROUND_Y * 0.25, 10, W * 0.78, GROUND_Y * 0.25, 160);
+        neb2.addColorStop(0, 'rgba(56,189,248,0.4)');
+        neb2.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.fillStyle = neb2; ctx.fillRect(0, 0, W, GROUND_Y);
+
+        const px = W * 0.75, py = GROUND_Y * 0.28;
+        ctx.save();
+        ctx.translate(px, py); ctx.rotate(-0.35);
+        ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(0, 0, 52, 16, 0, 0, Math.PI * 2); ctx.stroke();
+        const pg = ctx.createRadialGradient(-10, -10, 4, 0, 0, 34);
+        pg.addColorStop(0, '#fde68a'); pg.addColorStop(0.6, '#fb923c'); pg.addColorStop(1, '#7c2d12');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
 
-    ctx.beginPath();
-    ctx.arc(W - 95, 65, 26, 0, Math.PI * 2);
-    ctx.fillStyle = '#fef3c7';
-    ctx.shadowColor = '#fde68a';
-    ctx.shadowBlur = 25;
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    if (th.stars) {
+        for (let i = 0; i < 50; i++) {
+            const sx = (i * 97 + 13) % W;
+            const sy = (i * 53) % Math.max(120, GROUND_Y * 0.55);
+            const tw = th.space ? (0.5 + 0.5 * Math.sin(runTime * 4 + i)) : 1;
+            ctx.fillStyle = th.space ? `rgba(255,255,255,${0.4 + tw * 0.6})` : 'rgba(255,255,255,0.7)';
+            const sz = th.space && i % 5 === 0 ? 3 : 2;
+            ctx.fillRect(sx, sy, sz, sz);
+        }
+    }
 
-    buildings.forEach(b => {
-        ctx.fillStyle = '#121629';
-        ctx.fillRect(b.x, GROUND_Y - b.h - 20, b.w, b.h + 20);
-        b.windows.forEach(w => {
-            ctx.fillStyle = w.color;
-            ctx.globalAlpha = 0.85;
-            ctx.fillRect(b.x + w.x, GROUND_Y - b.h - 20 + w.y, w.w, w.h);
+    if (th.moon) {
+        ctx.beginPath(); ctx.arc(W - 95, 65, 26, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef3c7'; ctx.shadowColor = '#fde68a'; ctx.shadowBlur = 25;
+        ctx.fill(); ctx.shadowBlur = 0;
+    }
+
+    if (th.desert) {
+        ctx.beginPath(); ctx.arc(W * 0.75, 80, 38, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff3b0'; ctx.shadowColor = '#ffb347'; ctx.shadowBlur = 35; ctx.fill(); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#b07d4f';
+        ctx.beginPath(); ctx.moveTo(W * 0.12, GROUND_Y); ctx.lineTo(W * 0.28, GROUND_Y - 140); ctx.lineTo(W * 0.44, GROUND_Y); ctx.fill();
+        ctx.fillStyle = '#c9935e';
+        ctx.beginPath(); ctx.moveTo(W * 0.38, GROUND_Y); ctx.lineTo(W * 0.54, GROUND_Y - 110); ctx.lineTo(W * 0.70, GROUND_Y); ctx.fill();
+    } else if (!th.space) {
+        buildings.forEach(b => {
+            ctx.fillStyle = th.building;
+            ctx.fillRect(b.x, GROUND_Y - b.h - 20, b.w, b.h + 20);
+            b.windows.forEach(w => {
+                ctx.fillStyle = w.color; ctx.globalAlpha = 0.85;
+                ctx.fillRect(b.x + w.x, GROUND_Y - b.h - 20 + w.y, w.w, w.h);
+            });
+            ctx.globalAlpha = 1;
         });
-        ctx.globalAlpha = 1;
-    });
+    } else {
+        buildings.forEach(b => {
+            ctx.fillStyle = th.building;
+            ctx.fillRect(b.x, GROUND_Y - b.h - 20, b.w, b.h + 20);
+            ctx.fillStyle = 'rgba(0,242,254,0.35)';
+            ctx.fillRect(b.x + 6, GROUND_Y - b.h - 14, b.w - 12, 4);
+            b.windows.forEach(w => {
+                ctx.fillStyle = w.color; ctx.globalAlpha = 0.9;
+                ctx.fillRect(b.x + w.x, GROUND_Y - b.h - 20 + w.y, w.w, w.h);
+            });
+            ctx.globalAlpha = 1;
+        });
+    }
+
+    if (th.space) {
+        ctx.strokeStyle = 'rgba(0,242,254,0.4)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) {
+            ctx.beginPath();
+            ctx.moveTo(W * 0.5, GROUND_Y - 20);
+            ctx.lineTo(W * 0.1 * i + ((distance * 40) % 100), GROUND_Y);
+            ctx.stroke();
+        }
+    }
 
     signs.forEach(s => {
         ctx.save();
-        ctx.font = 'bold 16px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = s.color;
+        ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = s.color; ctx.shadowBlur = 18; ctx.fillStyle = s.color;
         ctx.fillText(s.text, s.x, s.y);
         const w = ctx.measureText(s.text).width + 14;
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
         ctx.strokeRect(s.x - 7, s.y - 13, w, 26);
         ctx.restore();
     });
 
-    ctx.fillStyle = '#1e2033';
-    ctx.fillRect(0, GROUND_Y, W, 18);
-    ctx.fillStyle = '#141625';
-    ctx.fillRect(0, GROUND_Y + 18, W, H - GROUND_Y - 18);
-    ctx.fillStyle = '#3b4268';
-    ctx.fillRect(0, GROUND_Y, W, 4);
+    ctx.fillStyle = th.road; ctx.fillRect(0, GROUND_Y, W, 18);
+    ctx.fillStyle = th.roadDark; ctx.fillRect(0, GROUND_Y + 18, W, H - GROUND_Y - 18);
+    ctx.fillStyle = th.space ? '#00f2fe' : '#3b4268'; ctx.fillRect(0, GROUND_Y, W, 4);
 
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = th.line;
     const offset = (distance * 65) % 90;
-    for (let x = -offset; x < W; x += 90) {
-        ctx.fillRect(x, GROUND_Y + 38, 45, 4);
+    for (let x = -offset; x < W; x += 90) ctx.fillRect(x, GROUND_Y + 38, 45, 4);
+
+    if (th.snow) {
+        for (let i = 0; i < 35; i++) {
+            const sx = (i * 83 + runTime * 30) % W;
+            const sy = (i * 67 + runTime * 55) % GROUND_Y;
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.beginPath(); ctx.arc(sx, sy, 2 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
     }
 
     lamps.forEach(l => {
-        const grad = ctx.createRadialGradient(l.x + 38, GROUND_Y + 15, 5, l.x + 38, GROUND_Y + 15, 95);
-        grad.addColorStop(0, 'rgba(253, 224, 71, 0.32)');
-        grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(l.x + 38, GROUND_Y + 18, 95, 28, 0, 0, Math.PI * 2);
-        ctx.fill();
-
+        if (th.glow) {
+            const grad = ctx.createRadialGradient(l.x + 38, GROUND_Y + 15, 5, l.x + 38, GROUND_Y + 15, 95);
+            grad.addColorStop(0, th.space ? 'rgba(0,242,254,0.35)' : 'rgba(253,224,71,0.32)');
+            grad.addColorStop(1, 'rgba(253,224,71,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.ellipse(l.x + 38, GROUND_Y + 18, 95, 28, 0, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.fillStyle = '#475569';
         ctx.fillRect(l.x + 34, 125, 6, GROUND_Y - 125);
         ctx.fillRect(l.x + 34, 125, 28, 5);
-        ctx.beginPath();
-        ctx.arc(l.x + 60, 132, 9, 0, Math.PI * 2);
-        ctx.fillStyle = '#fef08a';
-        ctx.shadowColor = '#fde047';
-        ctx.shadowBlur = 25;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.arc(l.x + 60, 132, 9, 0, Math.PI * 2);
+        ctx.fillStyle = th.glow ? (th.space ? '#00f2fe' : '#fef08a') : '#94a3b8';
+        if (th.glow) { ctx.shadowColor = th.space ? '#00f2fe' : '#fde047'; ctx.shadowBlur = 25; }
+        ctx.fill(); ctx.shadowBlur = 0;
     });
 
     collectibleCoins.forEach(c => {
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-        ctx.fillStyle = '#facc15';
-        ctx.shadowColor = '#facc15';
-        ctx.shadowBlur = 12;
-        ctx.fill();
-        ctx.strokeStyle = '#b45309';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#facc15'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 12; ctx.fill();
+        ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2; ctx.stroke();
         ctx.restore();
     });
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     obstacles.forEach(ob => {
         ctx.save();
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-        ctx.strokeStyle = ob.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.rect(ob.x - 2, ob.y - 2, ob.w + 4, ob.h + 4);
-        ctx.fill();
-        ctx.stroke();
-
+        ctx.fillStyle = 'rgba(15,23,42,0.65)'; ctx.strokeStyle = ob.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(ob.x - 2, ob.y - 2, ob.w + 4, ob.h + 4); ctx.fill(); ctx.stroke();
         ctx.font = `${Math.min(ob.h, 48)}px serif`;
         ctx.fillText(ob.emoji, ob.x + ob.w / 2, ob.y + ob.h / 2);
         ctx.restore();
     });
 
-    if (player) {
-        drawSchoolboy(player.x, player.y, player.width, player.height, player.isSliding);
-    }
+    if (player) drawSchoolboy(player.x, player.y, player.width, player.height, player.isSliding);
 
     if (flashTimer > 0) {
-        ctx.fillStyle = `rgba(239, 68, 68, ${flashTimer * 1.2})`;
+        ctx.fillStyle = `rgba(239,68,68,${flashTimer * 1.2})`;
         ctx.fillRect(0, 0, W, H);
     }
-
     ctx.restore();
 }
 
 function drawSchoolboy(x, y, w, h, sliding) {
     ctx.save();
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-
-    if (slowTimer > 0) {
-        ctx.shadowColor = '#ef4444';
-        ctx.shadowBlur = 14;
-    } else if (activeBoostTimer > 0) {
-        ctx.shadowColor = '#facc15';
-        ctx.shadowBlur = 12;
-    }
+    const cx = x + w / 2, cy = y + h / 2;
+    if (slowTimer > 0) { ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 14; }
+    else if (activeBoostTimer > 0) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 12; }
 
     if (sliding) {
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.beginPath();
-        ctx.ellipse(cx, GROUND_Y - 4, 28, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#2563eb';
-        ctx.beginPath();
-        ctx.rect(cx - 22, cy - 6, 44, 20);
-        ctx.fill();
-
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.rect(cx + 10, cy - 12, 16, 20);
-        ctx.fill();
-
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(cx - 14, cy - 4, 11, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#78350f';
-        ctx.beginPath();
-        ctx.arc(cx - 16, cy - 7, 10, Math.PI, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, GROUND_Y - 4, 28, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.rect(cx - 22, cy - 6, 44, 20); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.rect(cx + 10, cy - 12, 16, 20); ctx.fill();
+        ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(cx - 14, cy - 4, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(cx - 16, cy - 7, 10, Math.PI, Math.PI * 2); ctx.fill();
     } else {
         const stride = player.isJumping ? 0 : Math.sin(runTime * 18) * 8;
-
-        ctx.strokeStyle = '#1e3a8a';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(cx - 4, y + h - 18);
-        ctx.lineTo(cx - 8 + stride, y + h);
-        ctx.moveTo(cx + 4, y + h - 18);
-        ctx.lineTo(cx + 8 - stride, y + h);
+        ctx.moveTo(cx - 4, y + h - 18); ctx.lineTo(cx - 8 + stride, y + h);
+        ctx.moveTo(cx + 4, y + h - 18); ctx.lineTo(cx + 8 - stride, y + h);
         ctx.stroke();
-
-        ctx.fillStyle = '#2563eb';
+        ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.rect(cx - 11, y + 22, 22, 24); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.rect(cx + 6, y + 24, 14, 20); ctx.fill();
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.rect(cx - 11, y + 22, 22, 24);
-        ctx.fill();
-
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.rect(cx + 6, y + 24, 14, 20);
-        ctx.fill();
-
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(cx - 9, y + 28);
-        ctx.lineTo(cx - 14 - stride * 0.5, y + 40);
-        ctx.moveTo(cx + 7, y + 28);
-        ctx.lineTo(cx + 12 + stride * 0.5, y + 40);
+        ctx.moveTo(cx - 9, y + 28); ctx.lineTo(cx - 14 - stride * 0.5, y + 40);
+        ctx.moveTo(cx + 7, y + 28); ctx.lineTo(cx + 12 + stride * 0.5, y + 40);
         ctx.stroke();
-
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(cx, y + 13, 11, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#78350f';
-        ctx.beginPath();
-        ctx.arc(cx, y + 9, 11, Math.PI, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#111827';
-        ctx.lineWidth = 1.8;
+        ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(cx, y + 13, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(cx, y + 9, 11, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(cx - 4, y + 14, 3.5, 0, Math.PI * 2);
         ctx.arc(cx + 4, y + 14, 3.5, 0, Math.PI * 2);
         ctx.stroke();
-
-        if (activeBoostTimer > 0) {
-            ctx.font = '16px serif';
-            ctx.fillText('🥟', cx + 18, y + 16);
-        }
+        if (activeBoostTimer > 0) { ctx.font = '16px serif'; ctx.fillText('🥟', cx + 18, y + 16); }
     }
-
     ctx.restore();
 }
 
 function eatPie() {
     if (gameState !== 'PLAYING' || boostItems <= 0) return;
-    boostItems--;
-    activeBoostTimer = 15;
+    boostItems--; activeBoostTimer = 15;
     boostIndicator.style.display = 'block';
     boostIndicator.textContent = '🥟 Буст: 15.0 с';
-    saveProgress();
-    updateEatButton();
+    saveProgress(); updateEatButton();
 }
 
 function doJump() {
     if (gameState !== 'PLAYING' || !player) return;
     if (!player.isJumping) {
-        player.vy = JUMP_FORCE;
-        player.isJumping = true;
-        if (player.isSliding) {
-            player.isSliding = false;
-            player.height = 60;
-        }
+        player.vy = JUMP_FORCE; player.isJumping = true;
+        if (player.isSliding) { player.isSliding = false; player.height = 60; }
     }
 }
 
 function doSlide() {
     if (gameState !== 'PLAYING' || !player) return;
     if (!player.isJumping && !player.isSliding) {
-        player.isSliding = true;
-        player.height = 32;
-        player.y = GROUND_Y - player.height;
-        player.slideTimer = 0.65;
+        player.isSliding = true; player.height = 32;
+        player.y = GROUND_Y - player.height; player.slideTimer = 0.65;
     }
-                          }function saveProgress() {
+                             }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
         localStorage.setItem('lastBus_usedCodes', JSON.stringify(usedCodes));
+        localStorage.setItem('lastBus_ownedThemes', JSON.stringify(ownedThemes));
+        localStorage.setItem('lastBus_theme', currentTheme);
+        localStorage.setItem('lastBus_totalMeters', totalMeters);
     } catch (e) {}
 }
 
@@ -757,6 +728,107 @@ function exitEndless() {
     if (gameState === 'PLAYING' && mode === 'ENDLESS') {
         endGame(true, `Ты пробежал ${Math.floor(distance)} м в бесконечном режиме!`);
     }
+}
+
+let themesTab = 'shop';
+
+function showThemesPanel() {
+    overlay.style.display = 'flex';
+    mobileControls.style.display = 'none';
+    btnExitEndless.style.display = 'none';
+
+    const keys = Object.keys(THEMES);
+    const shopKeys = keys.filter(k => !ownedThemes.includes(k));
+    const ownedKeys = keys.filter(k => ownedThemes.includes(k));
+    const list = themesTab === 'shop' ? shopKeys : ownedKeys;
+
+    const itemsHtml = list.length ? list.map(k => {
+        const th = THEMES[k];
+        if (k === 'newyear') {
+            const canUnlock = totalMeters >= NEWYEAR_UNLOCK_DISTANCE;
+            const progress = Math.min(totalMeters, NEWYEAR_UNLOCK_DISTANCE);
+            return `<div class="theme-item">
+                <span>${th.name}<br><small style="color:#94a3b8">${progress}/${NEWYEAR_UNLOCK_DISTANCE} м</small></span>
+                <button data-unlock="${k}" class="${canUnlock ? 'btn-green' : ''}" ${canUnlock ? '' : 'disabled'}>
+                    ${canUnlock ? 'Открыть' : '🔒'}
+                </button>
+            </div>`;
+        }
+        if (themesTab === 'shop') {
+            const canBuy = coins >= th.price;
+            return `<div class="theme-item">
+                <span>${th.name}</span>
+                <button data-buy="${k}" class="${canBuy ? 'btn-green' : ''}" ${canBuy ? '' : 'disabled'}>
+                    ${th.price} 🪙
+                </button>
+            </div>`;
+        }
+        const active = k === currentTheme;
+        return `<div class="theme-item">
+            <span>${th.name}</span>
+            <button data-select="${k}" class="${active ? 'btn-green' : 'btn-secondary'}">
+                ${active ? '✅ Выбран' : 'Выбрать'}
+            </button>
+        </div>`;
+    }).join('') : '<p>Тут пока пусто</p>';
+
+    overlay.innerHTML = `
+        <h1>🎨 Фоны</h1>
+        <p>Монеты: <b>${coins} 🪙</b> | Пробег: <b>${totalMeters} м</b></p>
+        <div style="display:flex; gap:8px; margin:6px 0;">
+            <button id="tab-shop" class="btn-tab ${themesTab === 'shop' ? 'active' : ''}">🛒 Магазин</button>
+            <button id="tab-owned" class="btn-tab ${themesTab === 'owned' ? 'active' : ''}">✅ Купленные</button>
+        </div>
+        <div id="codes-panel" style="display:flex; flex-direction:column; gap:6px;">
+            ${itemsHtml}
+            <button id="btn-themes-back" class="btn-secondary">Назад</button>
+        </div>
+    `;
+
+    document.getElementById('tab-shop').onclick = () => { themesTab = 'shop'; showThemesPanel(); };
+    document.getElementById('tab-owned').onclick = () => { themesTab = 'owned'; showThemesPanel(); };
+    document.getElementById('btn-themes-back').onclick = () => showMenu();
+
+    document.querySelectorAll('[data-unlock]').forEach(btn => {
+        btn.onclick = () => {
+            if (!ownedThemes.includes('newyear') && totalMeters >= NEWYEAR_UNLOCK_DISTANCE) {
+                ownedThemes.push('newyear');
+                currentTheme = 'newyear';
+                generateBuildings();
+                saveProgress();
+                themesTab = 'owned';
+                showThemesPanel();
+            }
+        };
+    });
+
+    document.querySelectorAll('[data-buy]').forEach(btn => {
+        btn.onclick = () => {
+            const key = btn.getAttribute('data-buy');
+            const th = THEMES[key];
+            if (coins >= th.price && !ownedThemes.includes(key)) {
+                coins -= th.price;
+                ownedThemes.push(key);
+                currentTheme = key;
+                generateBuildings();
+                saveProgress();
+                themesTab = 'owned';
+                showThemesPanel();
+            }
+        };
+    });
+
+    document.querySelectorAll('[data-select]').forEach(btn => {
+        btn.onclick = () => {
+            const key = btn.getAttribute('data-select');
+            if (ownedThemes.includes(key)) {
+                currentTheme = key;
+                generateBuildings();
+                saveProgress();
+                showThemesPanel();
+            }
+        };
+    });
 }
 
 function showCodesPanel() {
@@ -773,42 +845,17 @@ function showCodesPanel() {
             <div id="codes-message"></div>
         </div>
     `;
-
     document.getElementById('btn-back').onclick = () => showMenu();
     document.getElementById('btn-apply-code').onclick = () => {
         const input = document.getElementById('code-input');
         const msg = document.getElementById('codes-message');
         const val = input.value.trim().toLowerCase();
-
-        if (usedCodes[val]) {
-            msg.style.color = '#f87171';
-            msg.textContent = '❌ Этот код уже использован';
-            return;
-        }
-
-        if (val === 'пирожок') {
-            coins += 100;
-            usedCodes[val] = true;
-            msg.style.color = '#4ade80';
-            msg.textContent = '✅ +100 монет!';
-        } else if (val === 'остановка') {
-            coins += 60;
-            usedCodes[val] = true;
-            msg.style.color = '#4ade80';
-            msg.textContent = '✅ +60 монет!';
-        } else if (val === 'автор бог') {
-            coins += 100000;
-            usedCodes[val] = true;
-            msg.style.color = '#4ade80';
-            msg.textContent = '✅ +100000 монет!';
-        } else {
-            msg.style.color = '#f87171';
-            msg.textContent = '❌ Неверный код';
-            return;
-        }
-
-        saveProgress();
-        updateEatButton();
+        if (usedCodes[val]) { msg.style.color = '#f87171'; msg.textContent = '❌ Этот код уже использован'; return; }
+        if (val === 'пирожок') { coins += 100; usedCodes[val] = true; msg.style.color = '#4ade80'; msg.textContent = '✅ +100 монет!'; }
+        else if (val === 'остановка') { coins += 60; usedCodes[val] = true; msg.style.color = '#4ade80'; msg.textContent = '✅ +60 монет!'; }
+        else if (val === 'автор бог') { coins += 100000; usedCodes[val] = true; msg.style.color = '#4ade80'; msg.textContent = '✅ +100000 монет!'; }
+        else { msg.style.color = '#f87171'; msg.textContent = '❌ Неверный код'; return; }
+        saveProgress(); updateEatButton();
     };
 }
 
@@ -816,10 +863,13 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
     overlay.style.display = 'flex';
     mobileControls.style.display = 'none';
     btnExitEndless.style.display = 'none';
+    const th = THEMES[currentTheme] || THEMES.evening;
+
     overlay.innerHTML = `
         <h1>${title}</h1>
         <p>${subtitle}</p>
-        <p>Монеты: <b>${coins} 🪙</b> | 🥟 Пирожки: <b>${boostItems}</b></p>
+        <p>Монеты: <b>${coins} 🪙</b> | 🥟 Пирожки: <b>${boostItems}</b> | Фон: <b>${th.name}</b></p>
+        <p>Пробег всего: <b>${totalMeters} м</b> (новогодний откроется на ${NEWYEAR_UNLOCK_DISTANCE} м)</p>
         <div>
             <button id="btn-timed">⏱️ Классический (65 сек, 60 м)</button>
             <button id="btn-endless">♾️ Бесконечный бег</button>
@@ -828,22 +878,23 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
             <button id="btn-shop" class="btn-green">🥟 Купить пирожок (1000 монет)</button>
             <button id="btn-codes" class="btn-secondary">🔑 Коды</button>
         </div>
+        <div>
+            <button id="btn-themes" class="btn-secondary">🎨 Фоны</button>
+        </div>
         <div class="controls-hint">
             Телефон: кнопки внизу экрана. ПК: Пробел/↑ — прыжок, ↓ — подкат, E — съесть пирожок.
         </div>
     `;
-
     document.getElementById('btn-timed').onclick = () => startGame('TIMED');
     document.getElementById('btn-endless').onclick = () => startGame('ENDLESS');
     document.getElementById('btn-shop').onclick = () => {
         if (coins >= 1000) {
-            coins -= 1000;
-            boostItems++;
-            saveProgress();
+            coins -= 1000; boostItems++; saveProgress();
             showMenu('Покупка совершена! 🥟', `Пирожков в запасе: ${boostItems}`);
         }
     };
     document.getElementById('btn-codes').onclick = showCodesPanel;
+    document.getElementById('btn-themes').onclick = showThemesPanel;
 }
 
 function endGame(isWin, reason = '') {
@@ -858,14 +909,8 @@ function endGame(isWin, reason = '') {
 }
 
 function bindTouch(el, callback) {
-    el.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        callback();
-    }, { passive: false });
-    el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        callback();
-    });
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); callback(); }, { passive: false });
+    el.addEventListener('mousedown', (e) => { e.preventDefault(); callback(); });
 }
 
 bindTouch(btnJump, doJump);
@@ -873,24 +918,13 @@ bindTouch(btnSlide, doSlide);
 bindTouch(btnEat, eatPie);
 bindTouch(btnExitEndless, exitEndless);
 
-canvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length > 1) e.preventDefault();
-}, { passive: false });
+canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
     if (gameState !== 'PLAYING') return;
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-        e.preventDefault();
-        doJump();
-    }
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-        e.preventDefault();
-        doSlide();
-    }
-    if (e.code === 'KeyE') {
-        e.preventDefault();
-        eatPie();
-    }
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); doJump(); }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); doSlide(); }
+    if (e.code === 'KeyE') { e.preventDefault(); eatPie(); }
 });
 
 generateBuildings();
