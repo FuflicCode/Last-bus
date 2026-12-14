@@ -477,7 +477,7 @@ function gameLoop(now) {
     hudRight.textContent = `Монеты: ${coins} 🪙 · 🥟 ${boostItems}`;
     if (mode === 'ENDLESS') endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
     updateEatButton();
-            }function render() {
+}function render() {
     const W = canvas.width, H = canvas.height;
     const th = THEMES[currentTheme] || THEMES.evening;
     updateGround();
@@ -706,7 +706,7 @@ function doSlide() {
         player.isSliding = true; player.height = 32;
         player.y = GROUND_Y - player.height; player.slideTimer = 0.65;
     }
-                              }function saveProgress() {
+            }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
