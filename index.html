@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Последний автобус — Вечерний город</title>
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#111526">
-    <link rel="apple-touch-icon" href="icon-192.png">
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body {
@@ -475,7 +473,7 @@ function gameLoop(now) {
     hudRight.textContent = `Монеты: ${coins} 🪙 · 🥟 ${boostItems}`;
     if (mode === 'ENDLESS') endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
     updateEatButton();
-}function render() {
+        }function render() {
     const W = canvas.width, H = canvas.height;
     const th = THEMES[currentTheme] || THEMES.evening;
     updateGround();
@@ -757,7 +755,7 @@ function doSlide() {
         player.isSliding = true; player.height = 32;
         player.y = GROUND_Y - player.height; player.slideTimer = 0.65;
     }
-    }function saveProgress() {
+        }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
@@ -780,12 +778,9 @@ function initStatsUI() {
     const style = document.createElement('style');
     style.textContent = `
         #btn-stats {
-            position: fixed !important;
-            top: 12px !important; right: 12px !important;
-            width: 46px !important; height: 46px !important;
-            border-radius: 12px !important;
-            background: rgba(15, 23, 42, 0.96) !important;
-            border: 2px solid #38bdf8 !important;
+            position: fixed !important; top: 12px !important; right: 12px !important;
+            width: 46px !important; height: 46px !important; border-radius: 12px !important;
+            background: rgba(15, 23, 42, 0.96) !important; border: 2px solid #38bdf8 !important;
             display: flex !important; align-items: center !important; justify-content: center !important;
             z-index: 99999 !important; cursor: pointer !important;
             box-shadow: 0 4px 16px rgba(0,0,0,0.8), 0 0 14px rgba(56,189,248,0.7) !important;
@@ -794,8 +789,7 @@ function initStatsUI() {
         #btn-stats:active { transform: scale(0.92); }
         #stats-overlay {
             position: fixed !important; inset: 0 !important;
-            background: rgba(2, 6, 23, 0.88) !important;
-            backdrop-filter: blur(8px) !important;
+            background: rgba(2, 6, 23, 0.88) !important; backdrop-filter: blur(8px) !important;
             display: none !important; align-items: center !important; justify-content: center !important;
             z-index: 100000 !important; padding: 16px !important; box-sizing: border-box !important;
         }
@@ -1016,6 +1010,38 @@ function downloadGame() {
     }, 100);
 }
 
+function registerPWA() {
+    const manifest = {
+        name: 'Последний автобус',
+        short_name: 'Автобус',
+        description: 'Беги и успей на последний автобус!',
+        start_url: './index.html',
+        display: 'standalone',
+        orientation: 'landscape',
+        background_color: '#070a14',
+        theme_color: '#111526',
+        icons: [{
+            src: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="90" fill="#111526"/><circle cx="256" cy="180" r="70" fill="#ffd166"/><rect x="196" y="250" width="120" height="150" rx="24" fill="#38bdf8"/><rect x="150" y="400" width="70" height="60" rx="15" fill="#ef4444"/><rect x="292" y="400" width="70" height="60" rx="15" fill="#ef4444"/></svg>'),
+            sizes: '512x512',
+            type: 'image/svg+xml'
+        }]
+    };
+    const manifestUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestUrl;
+    document.head.appendChild(link);
+
+    const swCode = `
+        self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('activate', e => self.clients.claim());
+    `;
+    const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'text/javascript' }));
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+}
+
 let deferredPrompt = null;
 
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -1024,10 +1050,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
     const btn = document.getElementById('btn-install');
     if (btn) btn.style.display = 'inline-block';
 });
-
-if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-}
 
 function installApp() {
     if (!deferredPrompt) return;
@@ -1116,6 +1138,7 @@ window.addEventListener('keydown', (e) => {
 
 generateBuildings();
 initStatsUI();
+registerPWA();
 resetPlayer();
 render();
 showMenu();
