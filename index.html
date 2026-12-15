@@ -472,7 +472,7 @@ function gameLoop(now) {
     hudRight.textContent = `Монеты: ${coins} 🪙 · 🥟 ${boostItems}`;
     if (mode === 'ENDLESS') endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
     updateEatButton();
-                                                                                                }function render() {
+}function render() {
     const W = canvas.width, H = canvas.height;
     const th = THEMES[currentTheme] || THEMES.evening;
     updateGround();
@@ -754,7 +754,7 @@ function doSlide() {
         player.isSliding = true; player.height = 32;
         player.y = GROUND_Y - player.height; player.slideTimer = 0.65;
     }
-                      }function saveProgress() {
+    }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
@@ -998,6 +998,21 @@ function showCodesPanel() {
     };
 }
 
+function downloadGame() {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'last-bus.html';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }, 100);
+}
+
 function showMenu(title = 'Последний автобус', subtitle = '100 м = 10 монет. 1 метр = 1 секунда. Успей пробежать 60 м за 65 секунд!') {
     overlay.style.display = 'flex';
     mobileControls.style.display = 'none';
@@ -1020,6 +1035,7 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
         </div>
         <div>
             <button id="btn-themes" class="btn-secondary">🎨 Фоны</button>
+            <button id="btn-download" class="btn-secondary">📥 Скачать игру</button>
         </div>
         <div class="controls-hint">
             Телефон: кнопки внизу экрана. ПК: Пробел/↑ — прыжок, ↓ — подкат, E — съесть пирожок.
@@ -1035,6 +1051,7 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
     };
     document.getElementById('btn-codes').onclick = showCodesPanel;
     document.getElementById('btn-themes').onclick = showThemesPanel;
+    document.getElementById('btn-download').onclick = downloadGame;
 }
 
 function endGame(isWin, reason = '') {
