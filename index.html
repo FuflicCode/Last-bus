@@ -86,59 +86,6 @@
         #btn-jump { right: 16px; }
         #btn-eat:disabled { opacity: 0.4; }
 
-        /* Кнопка статистики поверх всего */
-        #btn-stats {
-            position: fixed;
-            top: 10px; right: 10px;
-            width: 42px; height: 42px; border-radius: 12px;
-            background: rgba(15, 23, 42, 0.95);
-            border: 2px solid #38bdf8;
-            display: flex; align-items: center; justify-content: center;
-            z-index: 50; cursor: pointer;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.6), 0 0 12px rgba(56,189,248,0.5);
-            pointer-events: auto; touch-action: manipulation;
-        }
-        #btn-stats:active { transform: scale(0.94); }
-        #btn-stats svg {
-            width: 24px; height: 24px;
-            stroke: #7dd3fc; fill: rgba(125, 211, 252, 0.22);
-            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-            filter: drop-shadow(0 0 5px rgba(56,189,248,0.9));
-        }
-
-        #stats-overlay {
-            position: fixed; inset: 0;
-            background: rgba(2, 6, 23, 0.85);
-            backdrop-filter: blur(8px);
-            display: none; align-items: center; justify-content: center;
-            z-index: 60; padding: 16px; box-sizing: border-box;
-        }
-        .stats-card {
-            width: 100%; max-width: 440px;
-            background: linear-gradient(180deg, #0f172a, #1e293b);
-            border: 2px solid #38bdf8; border-radius: 22px;
-            padding: 20px;
-            box-shadow: 0 0 40px rgba(56,189,248,0.35);
-            text-align: center;
-        }
-        .stats-card h1 {
-            margin: 0 0 14px; font-size: 26px; color: #7dd3fc;
-            text-shadow: 0 0 14px rgba(56,189,248,0.7);
-        }
-        .stat-item {
-            display: flex; justify-content: space-between; align-items: center;
-            background: rgba(15, 23, 42, 0.8);
-            border: 1px solid #334155; border-radius: 14px;
-            padding: 12px 16px; margin: 10px 0;
-            font-size: 16px; font-weight: 700; color: #e2e8f0;
-        }
-        .stat-item b { color: #ffd166; font-size: 20px; }
-        #btn-stats-close {
-            margin-top: 16px; width: 100%;
-            background: linear-gradient(135deg, #38bdf8, #0284c7);
-            color: #082f49;
-        }
-
         #overlay {
             position: absolute; inset: 0;
             background: rgba(6, 9, 20, 0.92);
@@ -204,18 +151,6 @@
     <div id="overlay"></div>
 </div>
 
-<button id="btn-stats" title="Статистика">
-    <svg viewBox="0 0 24 24">
-        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
-        <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
-        <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
-    </svg>
-</button>
-
-<div id="stats-overlay">
-    <div class="stats-card"></div>
-</div>
-
 <script>const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const overlay = document.getElementById('overlay');
@@ -229,17 +164,12 @@ const btnJump = document.getElementById('btn-jump');
 const btnSlide = document.getElementById('btn-slide');
 const btnEat = document.getElementById('btn-eat');
 const btnExitEndless = document.getElementById('btn-exit-endless');
-const btnStats = document.getElementById('btn-stats');
-const statsOverlay = document.getElementById('stats-overlay');
 
 let coins = 0, boostItems = 0, activeBoostTimer = 0;
 let usedCodes = {};
 let ownedThemes = ['evening'];
 let currentTheme = 'evening';
-let totalMeters = 0;
-let totalPiesEaten = 0;
-let totalHits = 0;
-let totalWins = 0;
+let totalMeters = 0, totalPiesEaten = 0, totalHits = 0, totalWins = 0;
 
 try {
     coins = parseInt(localStorage.getItem('lastBus_coins')) || 0;
@@ -318,8 +248,7 @@ const GRAVITY = 2100, JUMP_FORCE = -730, VISUAL_BASE_SPEED = 330;
 const TARGET_DISTANCE = 60, CLASSIC_TIME = 65, NEWYEAR_UNLOCK_DISTANCE = 500;
 
 let GROUND_Y = canvas.height - 85;
-let gameState = 'MENU';
-let mode = 'TIMED';
+let gameState = 'MENU', mode = 'TIMED';
 let player = null;
 let obstacles = [], collectibleCoins = [];
 let timeLeft = CLASSIC_TIME, distance = 0;
@@ -543,7 +472,7 @@ function gameLoop(now) {
     hudRight.textContent = `Монеты: ${coins} 🪙 · 🥟 ${boostItems}`;
     if (mode === 'ENDLESS') endlessDistanceEl.textContent = `∞ ${Math.floor(distance)} м`;
     updateEatButton();
-}function render() {
+                                                                                                }function render() {
     const W = canvas.width, H = canvas.height;
     const th = THEMES[currentTheme] || THEMES.evening;
     updateGround();
@@ -825,7 +754,7 @@ function doSlide() {
         player.isSliding = true; player.height = 32;
         player.y = GROUND_Y - player.height; player.slideTimer = 0.65;
     }
-            }function saveProgress() {
+                      }function saveProgress() {
     try {
         localStorage.setItem('lastBus_coins', coins);
         localStorage.setItem('lastBus_boostItems', boostItems);
@@ -839,20 +768,96 @@ function doSlide() {
     } catch (e) {}
 }
 
-function showStatsPanel() {
-    statsOverlay.style.display = 'flex';
-    const card = statsOverlay.querySelector('.stats-card');
-    card.innerHTML = `
-        <h1>📊 Статистика</h1>
-        <div class="stat-item"><span>🥟 Всего съедено пирожков</span><b>${totalPiesEaten}</b></div>
-        <div class="stat-item"><span>🏃 Всего пробежал</span><b>${totalMeters} м</b></div>
-        <div class="stat-item"><span>💥 Всего ударов</span><b>${totalHits}</b></div>
-        <div class="stat-item"><span>🏆 Всего выигрышей</span><b>${totalWins}</b></div>
-        <button id="btn-stats-close">Закрыть</button>
+function initStatsUI() {
+    const oldBtn = document.getElementById('btn-stats');
+    if (oldBtn) oldBtn.remove();
+    const oldOv = document.getElementById('stats-overlay');
+    if (oldOv) oldOv.remove();
+
+    const style = document.createElement('style');
+    style.textContent = `
+        #btn-stats {
+            position: fixed !important;
+            top: 12px !important; right: 12px !important;
+            width: 46px !important; height: 46px !important;
+            border-radius: 12px !important;
+            background: rgba(15, 23, 42, 0.96) !important;
+            border: 2px solid #38bdf8 !important;
+            display: flex !important; align-items: center !important; justify-content: center !important;
+            z-index: 99999 !important; cursor: pointer !important;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.8), 0 0 14px rgba(56,189,248,0.7) !important;
+            pointer-events: auto !important; touch-action: manipulation !important;
+        }
+        #btn-stats:active { transform: scale(0.92); }
+        #stats-overlay {
+            position: fixed !important; inset: 0 !important;
+            background: rgba(2, 6, 23, 0.88) !important;
+            backdrop-filter: blur(8px) !important;
+            display: none !important; align-items: center !important; justify-content: center !important;
+            z-index: 100000 !important; padding: 16px !important; box-sizing: border-box !important;
+        }
+        #stats-overlay.open { display: flex !important; }
+        .stats-card {
+            width: 100% !important; max-width: 440px !important;
+            background: linear-gradient(180deg, #0f172a, #1e293b) !important;
+            border: 2px solid #38bdf8 !important; border-radius: 22px !important;
+            padding: 20px !important; box-shadow: 0 0 40px rgba(56,189,248,0.4) !important;
+            text-align: center !important; color: #fff !important;
+        }
+        .stats-card h1 { margin: 0 0 14px !important; font-size: 26px !important; color: #7dd3fc !important; }
+        .stat-item {
+            display: flex !important; justify-content: space-between !important; align-items: center !important;
+            background: rgba(15, 23, 42, 0.85) !important; border: 1px solid #334155 !important;
+            border-radius: 14px !important; padding: 12px 16px !important; margin: 10px 0 !important;
+            font-size: 16px !important; font-weight: 700 !important; color: #e2e8f0 !important;
+        }
+        .stat-item b { color: #ffd166 !important; font-size: 20px !important; }
+        #btn-stats-close {
+            margin-top: 16px !important; width: 100% !important; padding: 12px !important;
+            font-size: 16px !important; font-weight: 800 !important; border: none !important;
+            border-radius: 12px !important; background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
+            color: #082f49 !important; cursor: pointer !important;
+        }
     `;
-    document.getElementById('btn-stats-close').onclick = () => {
-        statsOverlay.style.display = 'none';
-    };
+    document.head.appendChild(style);
+
+    const btn = document.createElement('button');
+    btn.id = 'btn-stats';
+    btn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="rgba(125,211,252,0.25)" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px;filter:drop-shadow(0 0 5px rgba(56,189,248,0.9));">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"></path>
+        </svg>
+    `;
+    document.body.appendChild(btn);
+
+    const ov = document.createElement('div');
+    ov.id = 'stats-overlay';
+    ov.innerHTML = `<div class="stats-card"></div>`;
+    document.body.appendChild(ov);
+
+    function openStats() {
+        const card = ov.querySelector('.stats-card');
+        const pies = parseInt(localStorage.getItem('lastBus_totalPiesEaten')) || 0;
+        const meters = parseInt(localStorage.getItem('lastBus_totalMeters')) || 0;
+        const hits = parseInt(localStorage.getItem('lastBus_totalHits')) || 0;
+        const wins = parseInt(localStorage.getItem('lastBus_totalWins')) || 0;
+
+        card.innerHTML = `
+            <h1>📊 Статистика</h1>
+            <div class="stat-item"><span>🥟 Всего съедено пирожков</span><b>${pies}</b></div>
+            <div class="stat-item"><span>🏃 Всего пробежал</span><b>${meters} м</b></div>
+            <div class="stat-item"><span>💥 Всего ударов</span><b>${hits}</b></div>
+            <div class="stat-item"><span>🏆 Всего выигрышей</span><b>${wins}</b></div>
+            <button id="btn-stats-close">Закрыть</button>
+        `;
+        card.querySelector('#btn-stats-close').onclick = () => ov.classList.remove('open');
+        ov.classList.add('open');
+    }
+
+    btn.addEventListener('click', openStats);
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); openStats(); }, { passive: false });
 }
 
 function exitEndless() {
@@ -1054,11 +1059,6 @@ bindTouch(btnSlide, doSlide);
 bindTouch(btnEat, eatPie);
 bindTouch(btnExitEndless, exitEndless);
 
-if (btnStats) {
-    btnStats.addEventListener('touchstart', (e) => { e.preventDefault(); showStatsPanel(); }, { passive: false });
-    btnStats.addEventListener('click', showStatsPanel);
-}
-
 canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
@@ -1069,6 +1069,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 generateBuildings();
+initStatsUI();
 resetPlayer();
 render();
 showMenu();
