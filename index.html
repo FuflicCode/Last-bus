@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Последний автобус — Вечерний город</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#111526">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body {
@@ -1013,6 +1016,25 @@ function downloadGame() {
     }, 100);
 }
 
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const btn = document.getElementById('btn-install');
+    if (btn) btn.style.display = 'inline-block';
+});
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+function installApp() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+}
+
 function showMenu(title = 'Последний автобус', subtitle = '100 м = 10 монет. 1 метр = 1 секунда. Успей пробежать 60 м за 65 секунд!') {
     overlay.style.display = 'flex';
     mobileControls.style.display = 'none';
@@ -1036,6 +1058,7 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
         <div>
             <button id="btn-themes" class="btn-secondary">🎨 Фоны</button>
             <button id="btn-download" class="btn-secondary">📥 Скачать игру</button>
+            <button id="btn-install" class="btn-secondary" style="display:none;">📲 Установить</button>
         </div>
         <div class="controls-hint">
             Телефон: кнопки внизу экрана. ПК: Пробел/↑ — прыжок, ↓ — подкат, E — съесть пирожок.
@@ -1052,6 +1075,12 @@ function showMenu(title = 'Последний автобус', subtitle = '100 �
     document.getElementById('btn-codes').onclick = showCodesPanel;
     document.getElementById('btn-themes').onclick = showThemesPanel;
     document.getElementById('btn-download').onclick = downloadGame;
+
+    const btnInstall = document.getElementById('btn-install');
+    if (btnInstall) {
+        btnInstall.onclick = installApp;
+        if (deferredPrompt) btnInstall.style.display = 'inline-block';
+    }
 }
 
 function endGame(isWin, reason = '') {
